@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Culinary R&D — Food Tasting Evaluation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans Thai"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fdf8f6',
+              100: '#f2e8e5',
+              500: '#d97706',
+              600: '#b45309',
+              900: '#1c1917',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Custom Range Slider Styling */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-runnable-track {
+      height: 8px;
+      border-radius: 999px;
+      background: #e7e5e4;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      margin-top: -6px;
+      background-color: #d97706;
+      height: 20px;
+      width: 20px;
+      border-radius: 50%;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Print / PDF Styling */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-sheet, #print-sheet * {
+        visibility: visible;
+      }
+      #print-sheet {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background: white !important;
+        padding: 20px !important;
+        display: block !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 12mm;
+      }
+    }
+  </style>
+</head>
+<body class="bg-stone-100 text-stone-800 antialiased min-h-screen pb-12">
+
+  <!-- Hidden Print / PDF Sheet Template -->
+  <div id="print-sheet" class="hidden bg-white text-stone-900 max-w-3xl mx-auto">
+    <!-- Populated dynamically when generating PDF -->
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 bg-stone-900 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3 text-sm font-medium">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="toast-msg">บันทึกผลการทดสอบเรียบร้อยแล้ว</span>
+  </div>
+
+  <!-- Header -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-amber-600 text-white flex items-center justify-center font-bold text-lg shadow-sm">
+          🍽️
+        </div>
+        <div>
+          <h1 class="font-bold text-stone-900 text-base sm:text-lg leading-tight">Food Tasting Lab</h1>
+          <p class="text-xs text-stone-500 hidden sm:block">ระบบประเมินและบันทึกผล R&D เมนูอาหาร</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="switchTab('form')" id="tab-form" class="px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white shadow-sm transition">
+          + ประเมินเมนูใหม่
+        </button>
+        <button onclick="switchTab('history')" id="tab-history" class="px-3.5 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition flex items-center gap-1.5">
+          <span>ประวัติการทดสอบ</span>
+          <span id="history-count" class="bg-stone-200 text-stone-700 text-xs px-2 py-0.5 rounded-full font-semibold">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 pt-6">
+
+    <!-- VIEW 1: EVALUATION FORM -->
+    <div id="view-form" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left Column: Dish Info & Photo (5 cols) -->
+      <div class="lg:col-span-5 space-y-6">
+        
+        <!-- Photo Upload Card -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80">
+          <label class="block text-sm font-semibold text-stone-800 mb-3">ภาพถ่ายเมนู (Dish Photo)</label>
+          <div id="photo-dropzone" onclick="document.getElementById('photo-input').click()" class="relative group cursor-pointer border-2 border-dashed border-stone-300 hover:border-amber-500 rounded-2xl bg-stone-50 hover:bg-amber-50/30 transition h-64 flex flex-col items-center justify-center overflow-hidden">
+            <img id="photo-preview" src="" alt="Preview" class="hidden w-full h-full object-cover" />
+            <div id="photo-placeholder" class="text-center p-6">
+              <div class="w-12 h-12 rounded-full bg-white shadow-sm border border-stone-200 flex items-center justify-center mx-auto mb-3 text-amber-600 group-hover:scale-110 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+              </div>
+              <p class="text-sm font-medium text-stone-700">คลิกเพื่อถ่ายภาพ หรืออัปโหลดรูปจานอาหาร</p>
+              <p class="text-xs text-stone-400 mt-1">รองรับ JPG, PNG, WEBP</p>
+            </div>
+            <button type="button" id="remove-photo-btn" onclick="removePhoto(event)" class="hidden absolute top-3 right-3 bg-stone-900/75 hover:bg-red-600 text-white text-xs px-3 py-1.5 rounded-lg backdrop-blur-sm transition">
+              ลบรูปภาพ
+            </button>
+          </div>
+          <input type="file" id="photo-input" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoUpload(event)" />
+        </div>
+
+        <!-- Basic Information Card -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80 space-y-4">
+          <h2 class="text-base font-bold text-stone-900 border-b border-stone-100 pb-3">ข้อมูลพื้นฐานเมนู</h2>
+          
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">ชื่อเมนู (Menu Name) <span class="text-red-500">*</span></label>
+            <input type="text" id="menu-name" placeholder="เช่น ข้าวซอยเนื้อวากิวซูวี, พาสต้าซอสไข่เค็ม..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">เชฟผู้สร้าง (Chef / Creator) <span class="text-red-500">*</span></label>
+              <input type="text" id="chef-name" placeholder="ระบุชื่อเชฟ / ผู้พัฒนา" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">วันที่ทดสอบ (Testing Date)</label>
+              <input type="date" id="test-date" class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-stone-700 mb-1.5">วัตถุดิบหลัก (Key Ingredients)</label>
+            <textarea id="ingredients" rows="3" placeholder="ระบุวัตถุดิบหลักหรือสัดส่วนสำคัญ เพื่อใช้อ้างอิงในการปรับสูตร..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition"></textarea>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Scoring Dimensions & Summary (7 cols) -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- Scoring Card -->
+        <div class="bg-white p-5 sm:p-6 rounded-2xl shadow-sm border border-stone-200/80 space-y-6">
+          <div class="flex items-center justify-between border-b border-stone-100 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-stone-900">เกณฑ์การให้คะแนน (Evaluation Criteria)</h2>
+              <p class="text-xs text-stone-500 mt-0.5">เลื่อนแถบเพื่อประเมินคะแนนแต่ละมิติ (เต็ม 10 คะแนน)</p>
+            </div>
+            <div class="text-right">
+              <span class="text-xs text-stone-400 block">คะแนนเฉลี่ยรวม</span>
+              <span id="live-total-score" class="text-2xl font-bold text-amber-600">7.5</span>
+              <span class="text-xs text-stone-400">/ 10</span>
+            </div>
+          </div>
+
+          <!-- 1. รสชาติ (Taste) -->
+          <div class="bg-stone-50/70 p-4 rounded-xl border border-stone-200/60 space-y-2">
+            <div class="flex justify-between items-center">
+              <div>
+                <span class="font-semibold text-stone-800 text-sm">1. รสชาติ (Taste & Flavor Balance)</span>
+                <p class="text-xs text-stone-500">ความกลมกล่อม มิติรสชาติ เนื้อสัมผัส และกลิ่น</p>
+              </div>
+              <span id="val-taste" class="text-lg font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200/60">8</span>
+            </div>
+            <input type="range" id="score-taste" min="1" max="10" step="0.5" value="8" oninput="updateScores()" class="w-full" />
+            <div class="flex justify-between text-[11px] text-stone-400 px-1">
+              <span>1 (ต้องปรับปรุงมาก)</span>
+              <span>5 (มาตรฐาน)</span>
+              <span>10 (ยอดเยี่ยมไร้ที่ติ)</span>
+            </div>
+          </div>
+
+          <!-- 2. ความน่าสนใจ / Wow Rate -->
+          <div class="bg-stone-50/70 p-4 rounded-xl border border-stone-200/60 space-y-2">
+            <div class="flex justify-between items-center">
+              <div>
+                <span class="font-semibold text-stone-800 text-sm">2. ความน่าสนใจ / Wow Rate</span>
+                <p class="text-xs text-stone-500">ความคิดสร้างสรรค์ การจัดจาน (Plating) และความว้าวเมื่อเสิร์ฟ</p>
+              </div>
+              <span id="val-wow" class="text-lg font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200/60">8</span>
+            </div>
+            <input type="range" id="score-wow" min="1" max="10" step="0.5" value="8" oninput="updateScores()" class="w-full" />
+            <div class="flex justify-between text-[11px] text-stone-400 px-1">
+              <span>1 (ธรรมดาทั่วไป)</span>
+              <span>5 (ดูดีน่าทาน)</span>
+              <span>10 (ว้าวมาก ถ่ายรูปสวยสุดๆ)</span>
+            </div>
+          </div>
+
+          <!-- 3. เข้าถึงง่าย-ยาก (Accessibility / Mass Appeal) -->
+          <div class="bg-stone-50/70 p-4 rounded-xl border border-stone-200/60 space-y-2">
+            <div class="flex justify-between items-center">
+              <div>
+                <span class="font-semibold text-stone-800 text-sm">3. ความเข้าถึงง่าย-ยาก (Accessibility)</span>
+                <p class="text-xs text-stone-500">ความคุ้นเคยของกลุ่มเป้าหมาย ทานง่าย ไม่ซับซ้อนเกินไป</p>
+              </div>
+              <div class="text-right flex items-center gap-2">
+                <span id="label-access" class="text-xs font-medium px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700">ทานง่าย / Mass</span>
+                <span id="val-access" class="text-lg font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200/60">7</span>
+              </div>
+            </div>
+            <input type="range" id="score-access" min="1" max="10" step="0.5" value="7" oninput="updateScores()" class="w-full" />
+            <div class="flex justify-between text-[11px] text-stone-400 px-1">
+              <span>1 (เฉพาะกลุ่มมาก / เข้าถึงยาก)</span>
+              <span>5 (ปานกลาง)</span>
+              <span>10 (เข้าถึงง่าย ทานได้ทุกวัย)</span>
+            </div>
+          </div>
+
+          <!-- 4. ต้นทุน (Cost & Margin) -->
+          <div class="bg-stone-50/70 p-4 rounded-xl border border-stone-200/60 space-y-3">
+            <div class="flex justify-between items-center">
+              <div>
+                <span class="font-semibold text-stone-800 text-sm">4. ต้นทุนและความคุ้มค่า (Cost Efficiency)</span>
+                <p class="text-xs text-stone-500">ประเมินความเหมาะสมของต้นทุนวัตถุดิบเทียบกับราคาขาย</p>
+              </div>
+              <span id="val-cost" class="text-lg font-bold text-amber-600 bg-amber-50 px-3 py-1 rounded-lg border border-amber-200/60">7</span>
+            </div>
+            <input type="range" id="score-cost" min="1" max="10" step="0.5" value="7" oninput="updateScores()" class="w-full" />
+            <div class="flex justify-between text-[11px] text-stone-400 px-1">
+              <span>1 (ต้นทุนสูงเกินไป / ทำกำไรยาก)</span>
+              <span>5 (ต้นทุนปานกลาง)</span>
+              <span>10 (ต้นทุนดีเยี่ยม คุม Cost ง่าย)</span>
+            </div>
+
+            <!-- Optional Actual Cost Calculator -->
+            <div class="pt-3 border-t border-stone-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs text-stone-500 mb-1">ต้นทุนวัตถุดิบ/จาน (บาท)</label>
+                <input type="number" id="raw-cost" placeholder="0.00" oninput="calcFoodCostPct()" class="w-full px-3 py-1.5 rounded-lg border border-stone-300 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs text-stone-500 mb-1">ราคาขายคาดการณ์ (บาท)</label>
+                <input type="number" id="selling-price" placeholder="0.00" oninput="calcFoodCostPct()" class="w-full px-3 py-1.5 rounded-lg border border-stone-300 text-sm bg-white focus:ring-2 focus:ring-amber-500 outline-none" />
+              </div>
+              <div class="bg-white px-3 py-1.5 rounded-lg border border-stone-200 flex flex-col justify-center">
+                <span class="text-[11px] text-stone-400">สัดส่วน Food Cost</span>
+                <span id="food-cost-pct" class="text-sm font-bold text-stone-700">- %</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feedback & Verdict -->
+          <div class="space-y-4 pt-2">
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">สรุปผลการตัดสินใจ (Verdict)</label>
+              <div class="grid grid-cols-3 gap-2.5">
+                <label class="cursor-pointer">
+                  <input type="radio" name="verdict" value="ผ่าน (Approve)" class="peer hidden" checked />
+                  <div class="text-center py-2.5 px-3 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-600 peer-checked:bg-emerald-600 peer-checked:text-white peer-checked:border-emerald-600 transition">
+                    ✅ ผ่าน (Approve)
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="verdict" value="ปรับปรุง (Revise)" class="peer hidden" />
+                  <div class="text-center py-2.5 px-3 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-600 peer-checked:bg-amber-500 peer-checked:text-white peer-checked:border-amber-500 transition">
+                    🛠️ ปรับสูตร (Revise)
+                  </div>
+                </label>
+                <label class="cursor-pointer">
+                  <input type="radio" name="verdict" value="ไม่ผ่าน (Drop)" class="peer hidden" />
+                  <div class="text-center py-2.5 px-3 rounded-xl border border-stone-200 text-xs sm:text-sm font-medium text-stone-600 peer-checked:bg-rose-600 peer-checked:text-white peer-checked:border-rose-600 transition">
+                    ❌ ไม่ผ่าน (Drop)
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-sm font-medium text-stone-700 mb-1.5">ข้อเสนอแนะ / จุดที่ต้องปรับแก้ (Chef's Note)</label>
+              <textarea id="chef-notes" rows="2" placeholder="เช่น ลดความเค็มลงเล็กน้อย, เปลี่ยนภาชนะเสิร์ฟให้ดูพรีเมียมขึ้น..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-sm transition"></textarea>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="pt-2 flex flex-col sm:flex-row gap-3">
+            <button type="button" onclick="saveEvaluation(false)" class="flex-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold py-3 px-5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+              <span>💾 บันทึกผลการประเมิน</span>
+            </button>
+            <button type="button" onclick="saveEvaluation(true)" class="flex-1 bg-stone-900 hover:bg-stone-800 text-white font-semibold py-3 px-5 rounded-xl shadow-sm transition flex items-center justify-center gap-2 text-sm">
+              <span>📄 บันทึก + โหลด PDF ทันที</span>
+            </button>
+            <button type="button" onclick="resetForm()" class="px-4 py-3 rounded-xl border border-stone-300 text-stone-600 hover:bg-stone-100 font-medium text-sm transition">
+              ล้างค่าฟอร์ม
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- VIEW 2: HISTORY & COMPARISON -->
+    <div id="view-history" class="hidden space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-stone-200/80">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900">ประวัติการทดสอบอาหารทั้งหมด</h2>
+          <p class="text-xs text-stone-500 mt-0.5">หากเปิดผ่าน LINE/พรีวิว แนะนำให้กด <strong>"เซฟไฟล์สำรอง"</strong> เก็บไว้ในเครื่อง เพื่อเปิดดูย้อนหลังได้ตลอดเวลา</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="downloadBackupFile()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-medium transition shadow-sm">
+            💾 เซฟไฟล์สำรอง (.json)
+          </button>
+          <button onclick="document.getElementById('import-file-input').click()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-medium transition">
+            📂 โหลดไฟล์เดิม
+          </button>
+          <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importBackupFile(event)" />
+          <button onclick="exportReport()" class="px-3.5 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-medium transition">
+            📋 คัดลอกข้อความ
+          </button>
+          <button onclick="clearAllHistory()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-medium transition">
+            ล้างประวัติ
+          </button>
+        </div>
+      </div>
+
+      <!-- Cards Grid -->
+      <div id="history-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated by JS -->
+      </div>
+
+      <!-- Empty State -->
+      <div id="history-empty" class="hidden bg-white rounded-2xl p-12 text-center border border-stone-200/80">
+        <div class="text-4xl mb-3">🍽️</div>
+        <h3 class="text-base font-bold text-stone-800">ยังไม่มีรายการบันทึกการทดสอบในหน้านี้</h3>
+        <p class="text-sm text-stone-500 mt-1 mb-5">เริ่มประเมินเมนูใหม่ หรือโหลดไฟล์สำรอง (.json) ที่เคยเซฟไว้ในเครื่องขึ้นมาดูได้</p>
+        <div class="flex flex-wrap justify-center gap-3">
+          <button onclick="switchTab('form')" class="px-5 py-2.5 rounded-xl bg-amber-600 text-white text-sm font-medium hover:bg-amber-700 transition">
+            + ไปหน้าประเมินเมนู
+          </button>
+          <button onclick="document.getElementById('import-file-input').click()" class="px-5 py-2.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-300 text-sm font-medium hover:bg-amber-100 transition">
+            📂 โหลดไฟล์สำรองเดิม
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    // State & Initialization
+    let currentPhotoBase64 = '';
+    let evaluations = [];
+
+    // Safe Storage Helper (prevents crashes in sandboxed iFrames / In-App browsers)
+    function saveToStorage(data) {
+      try {
+        localStorage.setItem('food_tasting_records', JSON.stringify(data));
+        return true;
+      } catch (e) {
+        console.warn('Storage restricted or full:', e);
+        return false;
+      }
+    }
+
+    function loadFromStorage() {
+      try {
+        const saved = localStorage.getItem('food_tasting_records');
+        return saved ? JSON.parse(saved) : [];
+      } catch (e) {
+        console.warn('Cannot access localStorage:', e);
+        return [];
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      // Set today's date as default
+      const today = new Date().toISOString().split('T')[0];
+      document.getElementById('test-date').value = today;
+
+      // Load saved evaluations safely
+      evaluations = loadFromStorage();
+      updateScores();
+      updateHistoryCount();
+    });
+
+    // Tab Navigation
+    function switchTab(tab) {
+      const formView = document.getElementById('view-form');
+      const historyView = document.getElementById('view-history');
+      const tabFormBtn = document.getElementById('tab-form');
+      const tabHistBtn = document.getElementById('tab-history');
+
+      if (tab === 'form') {
+        formView.classList.remove('hidden');
+        historyView.classList.add('hidden');
+        tabFormBtn.className = 'px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white shadow-sm transition';
+        tabHistBtn.className = 'px-3.5 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition flex items-center gap-1.5';
+      } else {
+        formView.classList.add('hidden');
+        historyView.classList.remove('hidden');
+        tabHistBtn.className = 'px-3.5 py-2 rounded-xl text-sm font-medium bg-amber-600 text-white shadow-sm transition flex items-center gap-1.5';
+        tabFormBtn.className = 'px-3.5 py-2 rounded-xl text-sm font-medium text-stone-600 hover:bg-stone-100 transition';
+        renderHistory();
+      }
+    }
+
+    // Photo Upload & Resize (to keep localStorage lightweight)
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const canvas = document.createElement('canvas');
+          const MAX_WIDTH = 800;
+          const scaleSize = MAX_WIDTH / img.width;
+          canvas.width = MAX_WIDTH;
+          canvas.height = img.height * scaleSize;
+
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+          currentPhotoBase64 = canvas.toDataURL('image/jpeg', 0.75);
+          
+          const preview = document.getElementById('photo-preview');
+          preview.src = currentPhotoBase64;
+          preview.classList.remove('hidden');
+          document.getElementById('photo-placeholder').classList.add('hidden');
+          document.getElementById('remove-photo-btn').classList.remove('hidden');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removePhoto(event) {
+      event.stopPropagation();
+      currentPhotoBase64 = '';
+      document.getElementById('photo-input').value = '';
+      document.getElementById('photo-preview').classList.add('hidden');
+      document.getElementById('photo-placeholder').classList.remove('hidden');
+      document.getElementById('remove-photo-btn').classList.add('hidden');
+    }
+
+    // Update Live Scores
+    function updateScores() {
+      const taste = parseFloat(document.getElementById('score-taste').value);
+      const wow = parseFloat(document.getElementById('score-wow').value);
+      const access = parseFloat(document.getElementById('score-access').value);
+      const cost = parseFloat(document.getElementById('score-cost').value);
+
+      document.getElementById('val-taste').innerText = taste;
+      document.getElementById('val-wow').innerText = wow;
+      document.getElementById('val-access').innerText = access;
+      document.getElementById('val-cost').innerText = cost;
+
+      // Update Accessibility Label
+      const labelAccess = document.getElementById('label-access');
+      if (access >= 7.5) {
+        labelAccess.innerText = 'เข้าถึงง่าย / Mass';
+        labelAccess.className = 'text-xs font-medium px-2.5 py-1 rounded-md bg-emerald-100 text-emerald-700';
+      } else if (access >= 4.5) {
+        labelAccess.innerText = 'ปานกลาง';
+        labelAccess.className = 'text-xs font-medium px-2.5 py-1 rounded-md bg-amber-100 text-amber-700';
+      } else {
+        labelAccess.innerText = 'เฉพาะกลุ่ม / เข้าถึงยาก';
+        labelAccess.className = 'text-xs font-medium px-2.5 py-1 rounded-md bg-purple-100 text-purple-700';
+      }
+
+      // Average Score
+      const avg = ((taste + wow + access + cost) / 4).toFixed(1);
+      document.getElementById('live-total-score').innerText = avg;
+    }
+
+    // Calculate Food Cost Percentage
+    function calcFoodCostPct() {
+      const raw = parseFloat(document.getElementById('raw-cost').value);
+      const sell = parseFloat(document.getElementById('selling-price').value);
+      const pctEl = document.getElementById('food-cost-pct');
+
+      if (raw > 0 && sell > 0) {
+        const pct = ((raw / sell) * 100).toFixed(1);
+        pctEl.innerText = `${pct} %`;
+        if (pct <= 30) {
+          pctEl.className = 'text-sm font-bold text-emerald-600';
+        } else if (pct <= 38) {
+          pctEl.className = 'text-sm font-bold text-amber-600';
+        } else {
+          pctEl.className = 'text-sm font-bold text-rose-600';
+        }
+      } else {
+        pctEl.innerText = '- %';
+        pctEl.className = 'text-sm font-bold text-stone-700';
+      }
+    }
+
+    // Save Evaluation
+    function saveEvaluation(autoPrintPDF = false) {
+      const menuName = document.getElementById('menu-name').value.trim();
+      const chefName = document.getElementById('chef-name').value.trim();
+
+      if (!menuName || !chefName) {
+        showToast('⚠️ กรุณาระบุชื่อเมนูและเชฟผู้สร้างก่อนบันทึก');
+        return;
+      }
+
+      const taste = parseFloat(document.getElementById('score-taste').value);
+      const wow = parseFloat(document.getElementById('score-wow').value);
+      const access = parseFloat(document.getElementById('score-access').value);
+      const cost = parseFloat(document.getElementById('score-cost').value);
+      const avg = ((taste + wow + access + cost) / 4).toFixed(1);
+
+      const verdictEl = document.querySelector('input[name="verdict"]:checked');
+      const verdict = verdictEl ? verdictEl.value : 'ผ่าน (Approve)';
+
+      const record = {
+        id: Date.now(),
+        menuName,
+        chefName,
+        date: document.getElementById('test-date').value,
+        ingredients: document.getElementById('ingredients').value.trim(),
+        photo: currentPhotoBase64,
+        scores: { taste, wow, access, cost, avg },
+        rawCost: document.getElementById('raw-cost').value,
+        sellingPrice: document.getElementById('selling-price').value,
+        foodCostPct: document.getElementById('food-cost-pct').innerText,
+        verdict,
+        notes: document.getElementById('chef-notes').value.trim()
+      };
+
+      evaluations.unshift(record);
+      const savedOk = saveToStorage(evaluations);
+      
+      updateHistoryCount();
+      resetForm();
+      switchTab('history');
+
+      if (!savedOk) {
+        showToast('⚠️ บันทึกชั่วคราวแล้ว (กด "เซฟไฟล์สำรอง" เพื่อเก็บถาวร)');
+      } else {
+        showToast('✅ บันทึกผลการประเมินเรียบร้อยแล้ว');
+      }
+
+      if (autoPrintPDF) {
+        setTimeout(() => exportSinglePDF(record.id), 300);
+      }
+    }
+
+    // Reset Form
+    function resetForm() {
+      document.getElementById('menu-name').value = '';
+      document.getElementById('chef-name').value = '';
+      document.getElementById('ingredients').value = '';
+      document.getElementById('raw-cost').value = '';
+      document.getElementById('selling-price').value = '';
+      document.getElementById('food-cost-pct').innerText = '- %';
+      document.getElementById('chef-notes').value = '';
+      
+      document.getElementById('score-taste').value = 8;
+      document.getElementById('score-wow').value = 8;
+      document.getElementById('score-access').value = 7;
+      document.getElementById('score-cost').value = 7;
+      
+      const defaultRadio = document.querySelector('input[name="verdict"][value="ผ่าน (Approve)"]');
+      if (defaultRadio) defaultRadio.checked = true;
+
+      currentPhotoBase64 = '';
+      document.getElementById('photo-input').value = '';
+      document.getElementById('photo-preview').classList.add('hidden');
+      document.getElementById('photo-placeholder').classList.remove('hidden');
+      document.getElementById('remove-photo-btn').classList.add('hidden');
+
+      updateScores();
+    }
+
+    // Render History Cards
+    function renderHistory() {
+      const grid = document.getElementById('history-grid');
+      const empty = document.getElementById('history-empty');
+
+      if (evaluations.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+
+      empty.classList.add('hidden');
+      grid.innerHTML = evaluations.map(item => {
+        let badgeColor = 'bg-emerald-100 text-emerald-800 border-emerald-200';
+        if (item.verdict.includes('ปรับปรุง')) badgeColor = 'bg-amber-100 text-amber-800 border-amber-200';
+        if (item.verdict.includes('ไม่ผ่าน')) badgeColor = 'bg-rose-100 text-rose-800 border-rose-200';
+
+        return `
+          <div class="bg-white rounded-2xl shadow-sm border border-stone-200/80 overflow-hidden flex flex-col justify-between hover:shadow-md transition">
+            <div>
+              <div class="relative h-44 bg-stone-100 flex items-center justify-center overflow-hidden">
+                ${item.photo 
+                  ? `<img src="${item.photo}" alt="${item.menuName}" class="w-full h-full object-cover" />`
+                  : `<span class="text-stone-400 text-xs">ไม่มีภาพถ่ายประกอบ</span>`
+                }
+                <div class="absolute top-3 left-3 px-2.5 py-1 rounded-lg text-xs font-semibold border ${badgeColor} shadow-sm backdrop-blur-sm">
+                  ${item.verdict}
+                </div>
+                <div class="absolute bottom-3 right-3 bg-stone-900/85 text-white px-3 py-1 rounded-xl text-sm font-bold backdrop-blur-sm">
+                  ⭐ ${item.scores.avg} <span class="text-[10px] font-normal text-stone-300">/10</span>
+                </div>
+              </div>
+
+              <div class="p-4 space-y-3">
+                <div>
+                  <h3 class="font-bold text-stone-900 text-base line-clamp-1">${item.menuName}</h3>
+                  <div class="flex items-center justify-between text-xs text-stone-500 mt-1">
+                    <span>👨‍🍳 ${item.chefName}</span>
+                    <span>📅 ${item.date || '-'}</span>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-1.5 bg-stone-50 p-2.5 rounded-xl border border-stone-100 text-center">
+                  <div>
+                    <span class="block text-[10px] text-stone-400">รสชาติ</span>
+                    <span class="font-bold text-xs text-stone-800">${item.scores.taste}</span>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] text-stone-400">Wow</span>
+                    <span class="font-bold text-xs text-stone-800">${item.scores.wow}</span>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] text-stone-400">เข้าถึงง่าย</span>
+                    <span class="font-bold text-xs text-stone-800">${item.scores.access}</span>
+                  </div>
+                  <div>
+                    <span class="block text-[10px] text-stone-400">ต้นทุน</span>
+                    <span class="font-bold text-xs text-stone-800">${item.scores.cost}</span>
+                  </div>
+                </div>
+
+                ${item.rawCost || item.sellingPrice ? `
+                  <div class="text-xs text-stone-600 flex justify-between bg-amber-50/60 px-3 py-1.5 rounded-lg border border-amber-100">
+                    <span>ต้นทุน: ${item.rawCost || '-'} ฿ | ขาย: ${item.sellingPrice || '-'} ฿</span>
+                    <span class="font-semibold text-amber-700">FC: ${item.foodCostPct}</span>
+                  </div>
+                ` : ''}
+
+                ${item.notes ? `
+                  <p class="text-xs text-stone-600 bg-stone-50 p-2.5 rounded-lg border border-stone-100 italic">
+                    "${item.notes}"
+                  </p>
+                ` : ''}
+              </div>
+            </div>
+
+            <div class="px-4 py-3 bg-stone-50 border-t border-stone-100 flex justify-between items-center gap-2">
+              <span class="text-[11px] text-stone-400 truncate max-w-[130px]">${item.ingredients ? 'วัตถุดิบ: ' + item.ingredients : ''}</span>
+              <div class="flex items-center gap-2">
+                <button onclick="exportSinglePDF(${item.id})" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-medium shadow-sm transition flex items-center gap-1">
+                  <span>📄 โหลด PDF</span>
+                </button>
+                <button onclick="deleteRecord(${item.id})" class="text-xs text-rose-500 hover:text-rose-700 font-medium px-1.5 py-1">ลบ</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // Generate Single Menu PDF Sheet (via Browser Print-to-PDF)
+    function exportSinglePDF(id) {
+      const item = evaluations.find(e => e.id === id);
+      if (!item) return;
+
+      const printSheet = document.getElementById('print-sheet');
+      
+      let verdictStyle = 'border-emerald-600 text-emerald-700 bg-emerald-50';
+      if (item.verdict.includes('ปรับปรุง')) verdictStyle = 'border-amber-500 text-amber-700 bg-amber-50';
+      if (item.verdict.includes('ไม่ผ่าน')) verdictStyle = 'border-rose-600 text-rose-700 bg-rose-50';
+
+      printSheet.innerHTML = `
+        <div class="border-2 border-stone-800 rounded-2xl p-6 space-y-5 font-sans">
+          <!-- Header -->
+          <div class="flex justify-between items-start border-b-2 border-stone-200 pb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-amber-600">Culinary R&D Evaluation Report</span>
+              <h1 class="text-2xl font-bold text-stone-900 mt-1">${item.menuName}</h1>
+              <p class="text-sm text-stone-600 mt-1">
+                <strong>เชฟผู้สร้าง:</strong> ${item.chefName} &nbsp;|&nbsp; <strong>วันที่ทดสอบ:</strong> ${item.date || '-'}
+              </p>
+            </div>
+            <div class="text-right">
+              <div class="inline-block px-4 py-1.5 rounded-xl border-2 font-bold text-sm ${verdictStyle}">
+                ${item.verdict}
+              </div>
+              <div class="mt-2">
+                <span class="text-xs text-stone-500">คะแนนเฉลี่ยรวม</span>
+                <div class="text-3xl font-bold text-stone-900">${item.scores.avg} <span class="text-sm font-normal text-stone-400">/ 10</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dish Photo & Ingredients -->
+          <div class="grid grid-cols-12 gap-5 items-start">
+            <div class="col-span-5">
+              ${item.photo 
+                ? `<img src="${item.photo}" class="w-full h-52 object-cover rounded-xl border border-stone-300" />`
+                : `<div class="w-full h-52 rounded-xl border border-dashed border-stone-300 flex items-center justify-center text-stone-400 text-xs">ไม่มีภาพถ่ายประกอบ</div>`
+              }
+            </div>
+            <div class="col-span-7 space-y-3">
+              <div class="bg-stone-50 p-3.5 rounded-xl border border-stone-200">
+                <h3 class="text-xs font-bold uppercase text-stone-500 mb-1">วัตถุดิบหลัก (Key Ingredients)</h3>
+                <p class="text-sm text-stone-800 whitespace-pre-line">${item.ingredients || 'ไม่ได้ระบุข้อมูลวัตถุดิบ'}</p>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center bg-amber-50/60 p-3 rounded-xl border border-amber-200">
+                <div>
+                  <span class="block text-[11px] text-stone-500">ต้นทุนวัตถุดิบ</span>
+                  <span class="font-bold text-sm text-stone-900">${item.rawCost ? item.rawCost + ' ฿' : '-'}</span>
+                </div>
+                <div>
+                  <span class="block text-[11px] text-stone-500">ราคาขาย</span>
+                  <span class="font-bold text-sm text-stone-900">${item.sellingPrice ? item.sellingPrice + ' ฿' : '-'}</span>
+                </div>
+                <div>
+                  <span class="block text-[11px] text-stone-500">% Food Cost</span>
+                  <span class="font-bold text-sm text-amber-700">${item.foodCostPct || '-'}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 Score Dimensions -->
+          <div>
+            <h3 class="text-xs font-bold uppercase text-stone-500 mb-2.5">รายละเอียดคะแนนประเมินรายมิติ (เต็ม 10 คะแนน)</h3>
+            <div class="grid grid-cols-4 gap-3 text-center">
+              <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                <span class="block text-xs text-stone-500">1. รสชาติ</span>
+                <span class="text-xl font-bold text-stone-900 mt-1 block">${item.scores.taste}</span>
+              </div>
+              <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                <span class="block text-xs text-stone-500">2. ความน่าสนใจ (Wow)</span>
+                <span class="text-xl font-bold text-stone-900 mt-1 block">${item.scores.wow}</span>
+              </div>
+              <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                <span class="block text-xs text-stone-500">3. เข้าถึงง่าย-ยาก</span>
+                <span class="text-xl font-bold text-stone-900 mt-1 block">${item.scores.access}</span>
+              </div>
+              <div class="p-3 rounded-xl border border-stone-200 bg-stone-50">
+                <span class="block text-xs text-stone-500">4. ความคุ้มค่าต้นทุน</span>
+                <span class="text-xl font-bold text-stone-900 mt-1 block">${item.scores.cost}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chef's Note / Feedback -->
+          <div class="bg-stone-50 p-4 rounded-xl border border-stone-200">
+            <h3 class="text-xs font-bold uppercase text-stone-500 mb-1.5">ข้อเสนอแนะและจุดที่ต้องปรับปรุง (Feedback & Notes)</h3>
+            <p class="text-sm text-stone-800 min-h-[48px] whitespace-pre-line">${item.notes || 'ไม่มีข้อเสนอแนะเพิ่มเติม'}</p>
+          </div>
+
+          <!-- Footer Signature -->
+          <div class="pt-4 border-t border-stone-200 flex justify-between text-xs text-stone-400">
+            <span>เอกสารสรุปผลจากระบบ Food Tasting Lab</span>
+            <span>ลงชื่อผู้ประเมิน: ___________________________</span>
+          </div>
+        </div>
+      `;
+
+      // Temporarily change document title for clean PDF filename
+      const originalTitle = document.title;
+      document.title = `Tasting_${item.menuName}_${item.chefName}`;
+      
+      window.print();
+      
+      document.title = originalTitle;
+    }
+
+    function deleteRecord(id) {
+      evaluations = evaluations.filter(item => item.id !== id);
+      saveToStorage(evaluations);
+      updateHistoryCount();
+      renderHistory();
+      showToast('🗑️ ลบรายการเรียบร้อยแล้ว');
+    }
+
+    function clearAllHistory() {
+      if (evaluations.length === 0) return;
+      evaluations = [];
+      try { localStorage.removeItem('food_tasting_records'); } catch (e) {}
+      updateHistoryCount();
+      renderHistory();
+      showToast('ล้างประวัติทั้งหมดแล้ว');
+    }
+
+    // Download JSON Backup File to Device
+    function downloadBackupFile() {
+      if (evaluations.length === 0) {
+        showToast('⚠️ ยังไม่มีข้อมูลสำหรับสำรอง');
+        return;
+      }
+      const dataStr = JSON.stringify(evaluations, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().split('T')[0];
+      a.href = url;
+      a.download = `FoodTasting_Backup_${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('💾 ดาวน์โหลดไฟล์สำรอง (.json) ลงเครื่องแล้ว');
+    }
+
+    // Import JSON Backup File from Device
+    function importBackupFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (Array.isArray(imported)) {
+            evaluations = imported;
+            saveToStorage(evaluations);
+            updateHistoryCount();
+            renderHistory();
+            showToast(`📂 โหลดข้อมูลสำเร็จ (${evaluations.length} รายการ)`);
+          } else {
+            showToast('⚠️ รูปแบบไฟล์ไม่ถูกต้อง');
+          }
+        } catch (err) {
+          showToast('⚠️ ไม่สามารถอ่านไฟล์สำรองได้');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function clearAllHistory() {
+      if (evaluations.length === 0) return;
+      evaluations = [];
+      localStorage.removeItem('food_tasting_records');
+      updateHistoryCount();
+      renderHistory();
+      showToast('ล้างประวัติทั้งหมดแล้ว');
+    }
+
+    function updateHistoryCount() {
+      document.getElementById('history-count').innerText = evaluations.length;
+    }
+
+    // Export text summary to clipboard
+    function exportReport() {
+      if (evaluations.length === 0) {
+        showToast('ไม่มีข้อมูลสำหรับส่งออก');
+        return;
+      }
+
+      const lines = evaluations.map((item, idx) => {
+        return `${idx + 1}. เมนู: ${item.menuName} (เชฟ: ${item.chefName} | วันที่: ${item.date})\n` +
+               `   - คะแนนเฉลี่ย: ${item.scores.avg}/10 [รสชาติ: ${item.scores.taste}, Wow: ${item.scores.wow}, เข้าถึงง่าย: ${item.scores.access}, ต้นทุน: ${item.scores.cost}]\n` +
+               `   - ผลสรุป: ${item.verdict} ${item.notes ? '| โน้ต: ' + item.notes : ''}`;
+      }).join('\n\n');
+
+      const textArea = document.createElement('textarea');
+      textArea.value = `=== สรุปผลการทดสอบอาหาร (Food Tasting Report) ===\n\n${lines}`;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+
+      showToast('📋 คัดลอกรายงานสรุปลงคลิปบอร์ดแล้ว');
+    }
+
+    // Toast Helper
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').innerText = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
